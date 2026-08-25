@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Yield Calculator PWA</title>
+    <meta name="theme-color" content="#2563eb">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>">
+    
+    <!-- Inline Web Manifest for PWA Installation -->
+    <link rel="manifest" href='data:application/manifest+json,{
+        "name": "Food Yield Calculator",
+        "short_name": "FoodCalc",
+        "start_url": ".",
+        "display": "standalone",
+        "background_color": "#ffffff",
+        "theme_color": "#2563eb",
+        "icons": [
+            {
+                "src": "data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>",
+                "sizes": "512x512",
+                "type": "image/svg+xml",
+                "purpose": "any maskable"
+            }
+        ]
+    }'>
+
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 500px; margin: 20px auto; padding: 0 15px; background: #f9fafb; color: #1f2937; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h2 { margin-top: 0; font-size: 1.25rem; color: #111827; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 5px; }
+        input { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; font-size: 1rem; }
+        .result { font-weight: bold; color: #2563eb; margin-top: 5px; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. BATCH SETUP (Persistent Inputs) -->
+    <div class="card">
+        <h2>1. Batch Cooking Yield</h2>
+        <div class="grid">
+            <div>
+                <label for="batchRaw">Total Batch Raw (g)</label>
+                <input type="number" id="batchRaw" value="1000" oninput="saveBatch(); updateCalcs();">
+            </div>
+            <div>
+                <label for="batchCooked">Total Batch Cooked (g)</label>
+                <input type="number" id="batchCooked" value="800" oninput="saveBatch(); updateCalcs();">
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. SCENARIO A: RAW TARGET TO COOKED EQUIVALENT -->
+    <div class="card">
+        <h2>2. Target Raw Portion</h2>
+        <label for="inputRawTarget">Raw target weight to consume (g)</label>
+        <input type="number" id="inputRawTarget" placeholder="e.g. 100" oninput="calcCooked()">
+        <div class="result" id="outCooked">Weigh out cooked food: —</div>
+    </div>
+
+    <!-- 3. SCENARIO B: COOKED LEFTOVERS TO RAW EQUIVALENT -->
+    <div class="card">
+        <h2>3. Leftover Cooked Portion</h2>
+        <label for="inputCookedLeftover">Cooked food weight remaining (g)</label>
+        <input type="number" id="inputCookedLeftover" placeholder="e.g. 150" oninput="calcRaw()">
+        <div class="result" id="outRaw">Log as raw food: —</div>
+    </div>
+
+    <script>
+        // Load stored batch weights on page load
+        window.onload = function() {
+            if (localStorage.getItem('batchRaw')) {
+                document.getElementById('batchRaw').value = localStorage.getItem('batchRaw');
+            }
+            if (localStorage.getItem('batchCooked')) {
+                document.getElementById('batchCooked').value = localStorage.getItem('batchCooked');
+            }
+        };
+
+        // Save batch configurations persistently
+        function saveBatch() {
+            localStorage.setItem('batchRaw', document.getElementById('batchRaw').value);
+            localStorage.setItem('batchCooked', document.getElementById('batchCooked').value);
+        }
+
+        // Global function to trigger recalculations when batch configurations change
+        function updateCalcs() {
+            calcCooked();
+            calcRaw();
+        }
+
+        // Calculation Scenario 1: Raw target -> Cooked outcome
+        function calcCooked() {
+            const batchRaw = parseFloat(document.getElementById('batchRaw').value) || 0;
+            const batchCooked = parseFloat(document.getElementById('batchCooked').value) || 0;
+            const targetRaw = parseFloat(document.getElementById('inputRawTarget').value) || 0;
+            
+            if (batchRaw > 0 && targetRaw > 0) {
+                const yieldRatio = batchCooked / batchRaw;
+                const result = targetRaw * yieldRatio;
+                document.getElementById('outCooked').innerText = `Weigh out cooked food: ${result.toFixed(2)} g`;
+            } else {
+                document.getElementById('outCooked').innerText = `Weigh out cooked food: —`;
+            }
+        }
+
+        // Calculation Scenario 2: Cooked leftovers -> Raw equivalent
+        function calcRaw() {
+            const batchRaw = parseFloat(document.getElementById('batchRaw').value) || 0;
+            const batchCooked = parseFloat(document.getElementById('batchCooked').value) || 0;
+            const targetCooked = parseFloat(document.getElementById('inputCookedLeftover').value) || 0;
+            
+            if (batchCooked > 0 && targetCooked > 0) {
+                const inverseRatio = batchRaw / batchCooked;
+                const result = targetCooked * inverseRatio;
+                document.getElementById('outRaw').innerText = `Log as raw food: ${result.toFixed(2)} g`;
+            } else {
+                document.getElementById('outRaw').innerText = `Log as raw food: —`;
+            }
+        }
+
+        // Inline Service Worker deployment for offline PWA compliance
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                self.addEventListener('install', e => self.skipWaiting());
+                self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(() => new Response("Offline mode activated."))));
+            `;
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            navigator.serviceWorker.register(URL.createObjectURL(blob));
+        }
+    </script>
+</body>
+</html>
